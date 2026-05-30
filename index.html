@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Арена: Охота за гемами</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+        h1 { 
+            margin-top: 0; 
+            color: #e94560; 
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        #game-container {
+            display: flex;
+            gap: 20px;
+            max-width: 950px;
+            width: 100%;
+            justify-content: center;
+            position: relative;
+        }
+        canvas {
+            background: radial-gradient(circle, #16213e 0%, #0f3460 100%);
+            border: 4px solid #e94560;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(233, 69, 96, 0.4);
+            cursor: crosshair;
+        }
+        
+        .panel {
+            background-color: #16213e;
+            border: 2px solid #0f3460;
+            border-radius: 12px;
+            padding: 20px;
+            width: 280px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .panel::-webkit-scrollbar { width: 8px; }
+        .panel::-webkit-scrollbar-thumb { background: #e94560; border-radius: 4px; }
+        
+        /* Профиль игрока */
+        .profile {
+            background: rgba(52, 152, 219, 0.1);
+            border: 1px solid #3498db;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .profile input {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid #3498db;
+            color: white;
+            padding: 5px;
+            border-radius: 4px;
+            text-align: center;
+            width: 80%;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .profile span { font-size: 12px; color: #aaa; }
+
+        .stats { 
+            font-size: 18px; 
+            margin-bottom: 15px; 
+            line-height: 1.6; 
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .gems { color: #2ecc71; font-weight: bold; text-shadow: 0 0 8px #2ecc71; }
+        .trophies { color: #f1c40f; font-weight: bold; text-shadow: 0 0 8px #f1c40f; }
+        .lives { color: #ff4757; font-weight: bold; text-shadow: 0 0 8px #ff4757; margin-bottom: 10px; }
+        .equipped { color: #3498db; font-weight: bold; margin-top: 10px; border-top: 1px solid #333; padding-top: 10px;}
+        
+        .shop-title {
+            font-size: 20px;
+            font-weight: bold;
+            border-bottom: 2px solid #e94560;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .shop-item {
+            background: rgba(0,0,0,0.4);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #333;
+            margin-bottom: 15px;
+        }
+        .shop-item.case { border: 2px solid #f1c40f; background: rgba(241, 196, 15, 0.1); }
+        .shop-item.casino { border: 2px solid #9b59b6; background: rgba(155, 89, 182, 0.1); }
+        .shop-item h3 { margin: 0 0 5px 0; color: #3498db; font-size: 18px;}
+        .shop-item.case h3 { color: #f1c40f; }
+        .shop-item.casino h3 { color: #9b59b6; }
+        .shop-item p { margin: 5px 0; font-size: 13px; line-height: 1.4; color: #ccc;}
+        
+        button {
+            background-color: #e94560;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 10px;
+            transition: 0.2s;
+            box-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+        }
+        button:hover { background-color: #ff5773; transform: scale(1.05); }
+        button.buy-case { background-color: #f1c40f; color: #000; box-shadow: 0 0 15px rgba(241, 196, 15, 0.5); }
+        button.buy-case:hover { background-color: #f39c12; }
+        button.play-casino { background-color: #9b59b6; color: white; box-shadow: 0 0 15px rgba(155, 89, 182, 0.5); }
+        button.play-casino:hover { background-color: #8e44ad; }
+        button:disabled { background-color: #2ecc71; box-shadow: 0 0 10px rgba(46, 204, 113, 0.5); cursor: default; transform: none; color: white;}
+        
+        .reset-btn {
+            background-color: transparent; border: 1px solid #ff4757; color: #ff4757; box-shadow: none; margin-top: 15px;
+        }
+        .reset-btn:hover { background-color: #ff4757; color: white; }
+
+        #caseOverlay {
+            position: absolute; top: 0; left: 0; width: 600px; height: 500px;
+            background: rgba(0, 0, 0, 0.85); border-radius: 12px; display: none;
+            flex-direction: column; justify-content: center; align-items: center; z-index: 10;
+        }
+        #overlayTitle { margin-bottom: 40px; }
+        #rouletteText {
+            font-size: 35px; font-weight: bold; text-transform: uppercase;
+            text-shadow: 0 0 20px white; transition: 0.1s;
+        }
+        .controls { margin-top: auto; padding-top: 10px; font-size: 12px; color: #aaa; text-align: center;}
+    </style>
+</head>
+<body>
+
+    <h1>Арена v2: Эволюция</h1>
+    
+    <div id="game-container">
+        <canvas id="gameCanvas" width="600" height="500"></canvas>
+        
+        <div id="caseOverlay">
+            <h2 id="overlayTitle" style="color: #f1c40f;">ОТКРЫТИЕ КЕЙСА...</h2>
+            <div id="rouletteText">???</div>
+        </div>
+        
+        <div class="panel">
+            <!-- Блок профиля -->
+            <div class="profile">
+                <input type="text" id="playerNameInput" placeholder="Введи никнейм" value="Игрок" maxlength="15">
+                <br>
+                <span>💾 Автосохранение активно</span>
+            </div>
+
+            <div class="stats">
+                <div class="lives">❤️ Жизни: <span id="livesCount">3</span></div>
+                <div>💎 Гемы: <span id="gemCount" class="gems">0</span></div>
+                <div>🏆 Трофеи: <span id="trophyCount" class="trophies">0</span></div>
+                <div class="equipped">Оружие: <span id="weaponName" style="color: white;">Нет</span></div>
+            </div>
+            
+            <div class="shop-title">🛒 Магазин</div>
+            
+            <div class="shop-item casino">
+                <h3>🎰 Казино</h3>
+                <p>Ставка: 50 💎. Крути рулетку! Выигрыш от 0 до 250 💎!</p>
+                <button id="playCasinoBtn" class="play-casino">Играть (50 💎)</button>
+            </div>
+            
+            <div class="shop-item case">
+                <h3>Оружейный Кейс</h3>
+                <p>Шанс на АК-47, Дигл, Пулемет или Огнемет! <b>Не тратят жизни при промахе!</b></p>
+                <p>Цена: <span class="trophies">100 💎</span></p>
+                <button id="buyCaseBtn" class="buy-case">Открыть кейс</button>
+            </div>
+
+            <div class="shop-item">
+                <h3>Бластер 3000</h3>
+                <p>Дает x2 награду, но промахи отнимают жизни!</p>
+                <p>Цена: <span class="gems">20 💎</span></p>
+                <button id="buyGunBtn">Купить (20 💎)</button>
+            </div>
+            
+            <button id="resetDataBtn" class="reset-btn">⚠️ Сбросить прогресс</button>
+
+            <div class="controls">
+                ⌨️ WASD — Ходить | 🖱️ Целиться<br>
+                🔴 ЛКМ — Огонь
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const WEAPONS = {
+            none: { id: "none", name: "Нет", color: "#fff", mult: 1 },
+            blaster: { id: "blaster", name: "Бластер 3000", color: "#ecf0f1", auto: false, cd: 0, speed: 12, penalty: true, mult: 2, spread: 0, size: 5, shape: "circle" },
+            ak: { id: "ak", name: "АК-47", color: "#f39c12", auto: true, cd: 120, speed: 18, penalty: false, mult: 2, spread: 0.08, size: 4, shape: "line" },
+            deagle: { id: "deagle", name: "Дигл", color: "#bdc3c7", auto: false, cd: 400, speed: 25, penalty: false, mult: 3, spread: 0, size: 8, shape: "circle" },
+            mg: { id: "mg", name: "Пулемет", color: "#7f8c8d", auto: true, cd: 60, speed: 16, penalty: false, mult: 2, spread: 0.18, size: 4, shape: "line" },
+            flame: { id: "flame", name: "Огнемет", color: "#e67e22", auto: true, cd: 20, speed: 8, penalty: false, mult: 1, spread: 0.4, size: 10, shape: "flame" }
+        };
+
+        // Базовые переменные
+        let playerName = "Игрок";
+        let gems = 0;
+        let trophies = 0;
+        let lives = 3;
+        let isGameOver = false;
+        let activeWeapon = WEAPONS.none;
+
+        // Элементы UI
+        const gemUI = document.getElementById("gemCount");
+        const trophyUI = document.getElementById("trophyCount");
+        const livesUI = document.getElementById("livesCount");
+        const weaponNameUI = document.getElementById("weaponName");
+        const playerNameInput = document.getElementById("playerNameInput");
+        
+        const caseOverlay = document.getElementById("caseOverlay");
+        const overlayTitle = document.getElementById("overlayTitle");
+        const rouletteText = document.getElementById("rouletteText");
+        let isOverlayActive = false;
+
+        // =====================================
+        // СИСТЕМА СОХРАНЕНИЯ (LOCAL STORAGE)
+        // =====================================
+
+        function saveData() {
+            const saveObj = {
+                name: playerNameInput.value,
+                g: gems,
+                t: trophies,
+                wep: activeWeapon.id
+            };
+            localStorage.setItem("arenaGameSave", JSON.stringify(saveObj));
+        }
+
+        function loadData() {
+            const savedData = localStorage.getItem("arenaGameSave");
+            if (savedData) {
+                try {
+                    const parsed = JSON.parse(savedData);
+                    playerNameInput.value = parsed.name || "Игрок";
+                    gems = parsed.g || 0;
+                    trophies = parsed.t || 0;
+                    
+                    if (parsed.wep && WEAPONS[parsed.wep]) {
+                        activeWeapon = WEAPONS[parsed.wep];
+                    }
+                } catch(e) {
+                    console.log("Ошибка загрузки сохранения");
+                }
+            } else {
+                // Стартовые бонусы для новичка
+                gems = 48;
+                trophies = 1000;
+            }
+            lives = 3; // Жизни всегда восстанавливаются при заходе
+            equipWeapon(activeWeapon); // Обновляет UI и сохраняет
+        }
+
+        // Сохраняем имя при вводе
+        playerNameInput.addEventListener('input', saveData);
+
+        // Кнопка сброса
+        document.getElementById("resetDataBtn").onclick = () => {
+            if (confirm("Точно удалить всё сохранение? Это нельзя отменить!")) {
+                localStorage.removeItem("arenaGameSave");
+                location.reload(); // Перезагрузка страницы
+            }
+        };
+
+        // =====================================
+        // ЛОГИКА UI И МАГАЗИНА
+        // =====================================
+
+        function equipWeapon(weapon) {
+            activeWeapon = weapon;
+            weaponNameUI.innerText = weapon.name;
+            weaponNameUI.style.color = weapon.color;
+            updateStatsUI();
+        }
+
+        function shakeButton(btn) {
+            btn.style.transform = "translateX(5px)";
+            setTimeout(() => btn.style.transform = "translateX(-5px)", 50);
+            setTimeout(() => btn.style.transform = "translateX(0)", 100);
+        }
+
+        function updateStatsUI() {
+            gemUI.innerText = gems;
+            trophyUI.innerText = trophies;
+            livesUI.innerText = lives;
+            saveData(); // Сохраняем игру при любом изменении статов!
+        }
+
+        const buyGunBtn = document.getElementById("buyGunBtn");
+        buyGunBtn.onclick = () => {
+            if (gems >= 20 && activeWeapon.id === "none") {
+                gems -= 20;
+                equipWeapon(WEAPONS.blaster);
+                buyGunBtn.innerText = "✓ КУПЛЕНО";
+                buyGunBtn.disabled = true;
+            } else if (gems < 20) shakeButton(buyGunBtn);
+        };
+
+        const buyCaseBtn = document.getElementById("buyCaseBtn");
+        buyCaseBtn.onclick = () => {
+            if (gems >= 100 && !isOverlayActive) {
+                gems -= 100;
+                updateStatsUI();
+                startUnboxing();
+            } else if (gems < 100) shakeButton(buyCaseBtn);
+        };
+
+        function startUnboxing() {
+            isOverlayActive = true;
+            caseOverlay.style.display = "flex";
+            overlayTitle.innerText = "ОТКРЫТИЕ КЕЙСА...";
+            overlayTitle.style.color = "#f1c40f";
+            
+            const drops = [WEAPONS.ak, WEAPONS.deagle, WEAPONS.mg, WEAPONS.flame];
+            const finalDrop = drops[Math.floor(Math.random() * drops.length)];
+            
+            let ticks = 0;
+            const maxTicks = 25;
+            
+            const interval = setInterval(() => {
+                let randomWep = drops[ticks % drops.length];
+                rouletteText.innerText = randomWep.name;
+                rouletteText.style.color = randomWep.color;
+                rouletteText.style.transform = "scale(1.1)";
+                setTimeout(() => rouletteText.style.transform = "scale(1)", 50);
+
+                ticks++;
+                if (ticks >= maxTicks) {
+                    clearInterval(interval);
+                    rouletteText.innerText = "⭐ " + finalDrop.name + " ⭐";
+                    rouletteText.style.color = finalDrop.color;
+                    rouletteText.style.textShadow = `0 0 30px ${finalDrop.color}`;
+                    
+                    equipWeapon(finalDrop);
+                    
+                    setTimeout(() => {
+                        caseOverlay.style.display = "none";
+                        isOverlayActive = false;
+                        rouletteText.style.textShadow = "0 0 20px white";
+                    }, 2500);
+                }
+            }, 100);
+        }
+
+        const playCasinoBtn = document.getElementById("playCasinoBtn");
+        playCasinoBtn.onclick = () => {
+            if (gems >= 50 && !isOverlayActive) {
+                gems -= 50;
+                updateStatsUI();
+                startCasino();
+            } else if (gems < 50) shakeButton(playCasinoBtn);
+        };
+
+        function startCasino() {
+            isOverlayActive = true;
+            caseOverlay.style.display = "flex";
+            overlayTitle.innerText = "КРУТИМ РУЛЕТКУ...";
+            overlayTitle.style.color = "#9b59b6";
+            
+            const outcomes = [0, 0, 0, 25, 75, 125, 250]; 
+            const finalWin = outcomes[Math.floor(Math.random() * outcomes.length)];
+            
+            let ticks = 0;
+            const maxTicks = 20;
+            
+            const interval = setInterval(() => {
+                let randomTemp = outcomes[Math.floor(Math.random() * outcomes.length)];
+                rouletteText.innerText = randomTemp + " 💎";
+                rouletteText.style.color = "#fff";
+                rouletteText.style.transform = "scale(1.1)";
+                setTimeout(() => rouletteText.style.transform = "scale(1)", 50);
+
+                ticks++;
+                if (ticks >= maxTicks) {
+                    clearInterval(interval);
+                    
+                    if (finalWin > 0) {
+                        rouletteText.innerText = "ВЫИГРЫШ: " + finalWin + " 💎!";
+                        rouletteText.style.color = "#2ecc71";
+                        rouletteText.style.textShadow = `0 0 30px #2ecc71`;
+                        gems += finalWin;
+                    } else {
+                        rouletteText.innerText = "ПРОИГРЫШ...";
+                        rouletteText.style.color = "#ff4757";
+                        rouletteText.style.textShadow = `0 0 30px #ff4757`;
+                    }
+                    
+                    updateStatsUI();
+                    
+                    setTimeout(() => {
+                        caseOverlay.style.display = "none";
+                        isOverlayActive = false;
+                        rouletteText.style.textShadow = "0 0 20px white";
+                    }, 2000);
+                }
+            }, 100);
+        }
+
+        // =====================================
+        // ИГРОВОЙ ДВИЖОК
+        // =====================================
+
+        const keys = {};
+        window.addEventListener("keydown", e => keys[e.code] = true);
+        window.addEventListener("keyup", e => keys[e.code] = false);
+
+        let mouseX = canvas.width / 2;
+        let mouseY = canvas.height / 2;
+        let isMouseDown = false;
+        let lastShotTime = 0;
+
+        canvas.addEventListener("mousemove", e => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener("mousedown", () => {
+            isMouseDown = true;
+            if (!activeWeapon.auto) tryShoot(); 
+        });
+        window.addEventListener("mouseup", () => isMouseDown = false);
+
+        const player = { x: 300, y: 250, radius: 15, speed: 5 };
+        const gem = { x: 100, y: 100, size: 20, angle: 0 };
+        let bullets = [];
+        let particles = [];
+
+        function spawnGem() {
+            gem.x = 30 + Math.random() * (canvas.width - 60);
+            gem.y = 30 + Math.random() * (canvas.height - 60);
+        }
+
+        function createParticles(x, y, color) {
+            for(let i = 0; i < 12; i++) {
+                particles.push({
+                    x: x, y: y, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10,
+                    life: 1.0, color: color, isText: false
+                });
+            }
+        }
+
+        function tryShoot() {
+            if (activeWeapon.id === "none" || isGameOver || isOverlayActive) return;
+            const now = Date.now();
+            if (now - lastShotTime < activeWeapon.cd) return;
+            lastShotTime = now;
+
+            const baseAngle = Math.atan2(mouseY - player.y, mouseX - player.x);
+            const spread = (Math.random() - 0.5) * activeWeapon.spread;
+            const finalAngle = baseAngle + spread;
+
+            bullets.push({
+                x: player.x + Math.cos(finalAngle)*player.radius,
+                y: player.y + Math.sin(finalAngle)*player.radius,
+                vx: Math.cos(finalAngle) * activeWeapon.speed,
+                vy: Math.sin(finalAngle) * activeWeapon.speed,
+                weapon: activeWeapon, angle: finalAngle,
+                life: activeWeapon.shape === "flame" ? 25 + Math.random()*10 : 1000 
+            });
+
+            player.x -= Math.cos(finalAngle) * 2;
+            player.y -= Math.sin(finalAngle) * 2;
+        }
+
+        function collectGem(multiplier, isFlame = false) {
+            gems += 1 * multiplier;
+            trophies += 8 * multiplier;
+            updateStatsUI(); // Здесь происходит автосохранение
+            
+            if (!isFlame || Math.random() > 0.7) {
+                let popText = multiplier > 1 ? `+${multiplier} 💎 x${multiplier}!` : "+1 💎";
+                let popColor = multiplier > 1 ? activeWeapon.color : "#2ecc71";
+
+                particles.push({
+                    x: gem.x, y: gem.y, vx: 0, vy: -2,
+                    life: 1.5, text: popText, color: popColor, isText: true
+                });
+            }
+            createParticles(gem.x, gem.y, "#2ecc71");
+            spawnGem();
+        }
+
+        function update() {
+            if (isGameOver || isOverlayActive) return;
+
+            if (isMouseDown && activeWeapon.auto) tryShoot();
+
+            if ((keys["ArrowUp"] || keys["KeyW"]) && player.y > player.radius) player.y -= player.speed;
+            if ((keys["ArrowDown"] || keys["KeyS"]) && player.y < canvas.height - player.radius) player.y += player.speed;
+            if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > player.radius) player.x -= player.speed;
+            if ((keys["ArrowRight"] || keys["KeyD"]) && player.x < canvas.width - player.radius) player.x += player.speed;
+
+            gem.angle += 0.03;
+
+            if (Math.hypot(player.x - gem.x, player.y - gem.y) < player.radius + (gem.size/2)) {
+                collectGem(1);
+            }
+
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.x += b.vx; b.y += b.vy;
+                
+                if (b.weapon.shape === "flame") {
+                    b.life--;
+                    if (b.life <= 0) { bullets.splice(i, 1); continue; }
+                } else {
+                    if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+                        if (b.weapon.penalty) { 
+                            lives--; updateStatsUI();
+                            particles.push({
+                                x: player.x, y: player.y - 20, vx: 0, vy: -1.5, life: 1.5, text: "ПРОМАХ!", color: "#ff4757", isText: true
+                            });
+                            if (lives <= 0) isGameOver = true;
+                        }
+                        bullets.splice(i, 1); continue;
+                    }
+                }
+
+                if (Math.hypot(b.x - gem.x, b.y - gem.y) < b.weapon.size + (gem.size/2) + 5) {
+                    collectGem(b.weapon.mult, b.weapon.shape === "flame");
+                    if (b.weapon.shape !== "flame") {
+                        createParticles(b.x, b.y, b.weapon.color); 
+                        bullets.splice(i, 1);
+                    }
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy;
+                p.life -= 0.02;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(gem.x, gem.y);
+            ctx.rotate(gem.angle);
+            ctx.fillStyle = "#2ecc71";
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = "#2ecc71";
+            ctx.fillRect(-gem.size/2, -gem.size/2, gem.size, gem.size);
+            ctx.restore();
+
+            for (let b of bullets) {
+                ctx.fillStyle = b.weapon.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = b.weapon.color;
+                
+                if (b.weapon.shape === "circle") {
+                    ctx.beginPath(); ctx.arc(b.x, b.y, b.weapon.size, 0, Math.PI*2); ctx.fill();
+                } else if (b.weapon.shape === "line") {
+                    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.fillRect(0, -2, 15, 4); ctx.restore();
+                } else if (b.weapon.shape === "flame") {
+                    ctx.globalAlpha = b.life / 35;
+                    ctx.beginPath(); ctx.arc(b.x, b.y, b.weapon.size * (b.life/20), 0, Math.PI*2);
+                    ctx.fillStyle = Math.random() > 0.5 ? "#e67e22" : "#e74c3c"; ctx.fill();
+                    ctx.globalAlpha = 1.0;
+                }
+            }
+
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#3498db";
+            ctx.fillStyle = "#3498db";
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2);
+            ctx.fill();
+
+            if (activeWeapon.id !== "none") {
+                const angle = Math.atan2(mouseY - player.y, mouseX - player.x);
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                ctx.rotate(angle);
+                ctx.fillStyle = activeWeapon.color;
+                ctx.shadowBlur = 5;
+                
+                if (activeWeapon.id === "deagle") ctx.fillRect(10, -4, 15, 8);
+                else if (activeWeapon.id === "ak") ctx.fillRect(10, -3, 25, 6);
+                else if (activeWeapon.id === "mg") { ctx.fillRect(10, -5, 28, 10); ctx.fillStyle="#000"; ctx.fillRect(15,-2,20,4); }
+                else if (activeWeapon.id === "flame") ctx.fillRect(10, -6, 22, 12);
+                else ctx.fillRect(12, -5, 22, 10); 
+                ctx.restore();
+            }
+
+            for (let p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life);
+                if (p.isText) {
+                    ctx.fillStyle = p.color;
+                    ctx.font = "bold 20px 'Segoe UI'";
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = p.color;
+                    ctx.fillText(p.text, p.x - 20, p.y);
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 4 * p.life, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1.0;
+
+            if (isGameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = "#ff4757";
+                ctx.font = "bold 45px 'Segoe UI'";
+                ctx.textAlign = "center";
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = "#ff4757";
+                ctx.fillText("ВЫ ПРОИГРАЛИ", canvas.width / 2, canvas.height / 2 - 20);
+                
+                ctx.fillStyle = "white";
+                ctx.font = "20px 'Segoe UI'";
+                ctx.shadowBlur = 0;
+                ctx.fillText("Пули бластера закончились!", canvas.width / 2, canvas.height / 2 + 20);
+                ctx.fillText("Нажмите F5 для перезапуска", canvas.width / 2, canvas.height / 2 + 50);
+                ctx.textAlign = "left"; 
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // ЗАПУСК ИГРЫ
+        loadData(); // Загружаем данные из памяти при старте
+        spawnGem();
+        gameLoop();
+    </script>
+</body>
+</html>
